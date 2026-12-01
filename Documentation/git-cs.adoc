@@ -1,0 +1,57 @@
+git-cs(1)
+=========
+
+NAME
+----
+git-cs - Record context messages in a history separate from code
+
+SYNOPSIS
+--------
+[synopsis]
+git cs commit <name> --kind <kind> --from <sender> [--path <path>]... [--supersedes <id>] -m <message>
+
+DESCRIPTION
+-----------
+Records messages that agents or people share about a project, such as
+findings, decisions and failures, as commits under `refs/cs/`. Each such
+commit, a _checkpoint_, holds a single file named `message`, so context
+histories never conflict with each other or with code, and pushing code
+never sends them.
+
+A message is a header, a blank line and a body:
+
+------------
+kind: finding
+id: 3f9c0b2e5d8a4c71b6e0f2a9d4c8b1e7
+from: alpha
+supersedes: 0a1b2c3d4e5f60718293a4b5c6d7e8f9
+path: 8ab686eafeb1f44702738c8b0f24f2567c36da6d src/parse.c
+
+parse() returns NULL on empty input.
+------------
+
+`id` is random and identifies the message. Each `path` line names a file
+relative to the top of the working tree and the blob it had when the
+message was recorded, so readers can tell whether the message still
+describes the file they have.
+
+COMMANDS
+--------
+`commit <name> --kind <kind> --from <sender> [--path <path>]... [--supersedes <id>] -m <message>`::
+	Record _<message>_ on `refs/cs/<name>`, creating the ref if needed,
+	and print the new checkpoint and its message id. _<kind>_ uses
+	lowercase letters and `-`; _<sender>_ uses letters, digits, `.`, `_`
+	and `-`. `--supersedes` names the id of an earlier message that this
+	one replaces. The ref is updated only if no other process moved it
+	since the command read it.
+
+EXAMPLES
+--------
+------------
+$ git cs commit runs/r1/alpha --kind finding --from alpha \
+	--path src/parse.c -m "parse() returns NULL on empty input."
+------------
+
+GIT
+---
+Part of the linkgit:git[1] suite

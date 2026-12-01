@@ -9,6 +9,7 @@ SYNOPSIS
 --------
 [synopsis]
 git cs commit <name> --kind <kind> --from <sender> [--path <path>]... [--supersedes <id>] -m <message>
+git cs context <revision>...
 
 DESCRIPTION
 -----------
@@ -45,11 +46,21 @@ COMMANDS
 	one replaces. The ref is updated only if no other process moved it
 	since the command read it.
 
+`context <revision>...`::
+	Print the messages of the checkpoints reachable from the given
+	revisions, as linkgit:git-rev-list[1] selects them, oldest first.
+	A message that another of these messages supersedes is left out,
+	even if that one is itself superseded. Each
+	message is printed as `<checkpoint> SP <size> LF <message> LF`, the
+	format of `git cat-file --batch` with the checkpoint in place of the
+	blob, so a program can read it without parsing the text.
+
 EXAMPLES
 --------
 ------------
 $ git cs commit runs/r1/alpha --kind finding --from alpha \
 	--path src/parse.c -m "parse() returns NULL on empty input."
+$ git cs context --glob='refs/cs/runs/*'
 ------------
 
 GIT

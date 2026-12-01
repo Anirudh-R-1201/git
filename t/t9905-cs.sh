@@ -60,4 +60,64 @@ test_expect_success 'commit refuses invalid input without moving the ref' '
 	test "$(git rev-parse refs/cs/runs/r1/alpha)" = $tip
 '
 
+print_records () {
+	for c
+	do
+		echo "$c $(git cat-file -s $c:message)" &&
+		git cat-file blob $c:message &&
+		echo || return 1
+	done
+}
+
+test_expect_success 'context prints the messages of several refs oldest first' '
+	a1=$(git rev-parse refs/cs/runs/r1/alpha^) &&
+	a2=$(git rev-parse refs/cs/runs/r1/alpha) &&
+	test_tick &&
+	git cs commit runs/r1/beta --kind finding --from beta -m "First" >out &&
+	read b1 id <out &&
+	test_tick &&
+	git cs commit runs/r1/beta --kind failure --from beta -m "Second" >out &&
+	read b2 id <out &&
+	print_records $a1 $a2 $b1 $b2 >expect &&
+	git cs context --glob="refs/cs/runs/*" >actual &&
+	test_cmp expect actual &&
+	print_records $b1 >expect &&
+	git cs context refs/cs/runs/r1/beta~1 >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success 'context leaves out superseded messages' '
+	a1=$(git rev-parse refs/cs/runs/r1/alpha^) &&
+	a2=$(git rev-parse refs/cs/runs/r1/alpha) &&
+	old=$(git cat-file blob $a1:message | sed -n "s/^id: //p") &&
+	test_tick &&
+	git cs commit runs/r1/beta --kind decision --from beta \
+		--supersedes $old -m "supersedes: not a header here" >out &&
+	read b3 id <out &&
+	git cs context refs/cs/runs/r1/alpha refs/cs/runs/r1/beta >actual &&
+	print_records $a2 $(git rev-list --reverse refs/cs/runs/r1/beta) >expect &&
+	test_cmp expect actual &&
+	print_records $a1 $a2 >expect &&
+	git cs context refs/cs/runs/r1/alpha >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success 'a superseded correction does not bring back what it corrected' '
+	git cs commit chain --kind decision --from a -m A >out &&
+	read ca ida <out &&
+	git cs commit chain --kind decision --from a --supersedes $ida -m B >out &&
+	read cb idb <out &&
+	git cs commit chain --kind decision --from a --supersedes $idb -m C >out &&
+	read cc idc <out &&
+	print_records $cc >expect &&
+	git cs context refs/cs/chain >actual &&
+	test_cmp expect actual
+'
+
+test_expect_success 'context prints nothing for no checkpoints and fails on a bad revision' '
+	git cs context --glob="refs/cs/none/*" >actual &&
+	test_must_be_empty actual &&
+	test_must_fail git cs context refs/cs/missing
+'
+
 test_done

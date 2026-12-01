@@ -2,7 +2,8 @@
 # Record context messages as commits under refs/cs/, one message per commit.
 
 SUBDIRECTORY_OK=Yes
-USAGE='commit <name> --kind <kind> --from <sender> [--path <path>]... [--supersedes <id>] -m <message>'
+USAGE='commit <name> --kind <kind> --from <sender> [--path <path>]... [--supersedes <id>] -m <message>
+   or: git cs context <revision>...'
 # git-sh-setup handles -h before trying to find a repository.
 test "$1" != --help-all || set -- -h
 . git-sh-setup
@@ -51,7 +52,30 @@ cmd_commit () {
 	echo $commit $id
 }
 
+cmd_context () {
+	revs=$(git rev-list --reverse --date-order "$@") || exit
+	test -n "$revs" || return 0
+	printf '%s\n' $revs |
+	sed 's/.*/&:message &/' |
+	git cat-file --batch='%(rest) %(objectsize)' |
+	# Each message is <size> bytes of lines plus the newline cat-file adds.
+	LC_ALL=C awk '
+		left == 0 { n++; head[n] = $0; left = $2 + 1; header = 1; next }
+		{
+			msg[n] = msg[n] $0 "\n"
+			left -= length($0) + 1
+			if ($0 == "") header = 0
+			else if (header && sub(/^supersedes: /, "")) gone[$0] = 1
+			else if (header && sub(/^id: /, "")) id[n] = $0
+		}
+		END {
+			for (i = 1; i <= n; i++)
+				if (!(id[i] in gone)) printf "%s\n%s", head[i], msg[i]
+		}'
+}
+
 case "$1" in
 commit) shift; cmd_commit "$@" ;;
+context) shift; cmd_context "$@" ;;
 *) usage ;;
 esac
